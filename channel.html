@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meteor | Channel</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* Specific Styles for Channel Page Layout */
+        .channel-page #content {
+            margin-left: 240px;
+            padding: 40px;
+            margin-top: 70px;
+        }
+
+        .channel-header {
+            display: flex;
+            align-items: center;
+            gap: 40px;
+            padding-bottom: 30px;
+        }
+
+        #channel-big-pfp {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid var(--border);
+        }
+
+        .channel-info-text h1 {
+            font-size: 32px;
+            margin: 0;
+            color: white;
+        }
+
+        .channel-info-text p {
+            color: var(--text-dim);
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        .sub-btn {
+            background: var(--accent);
+            color: black;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .sub-btn.subbed {
+            background: #1e293b;
+            color: #94a3b8;
+        }
+
+        .channel-divider {
+            border: 0;
+            border-top: 1px solid var(--border);
+            margin: 20px 0;
+        }
+
+        .channel-tabs {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            padding-bottom: 10px;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: white;
+            border-bottom: 2px solid var(--accent);
+        }
+
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+    </style>
+</head>
+<body class="channel-page">
+
+    <nav class="top-nav">
+        <div class="nav-left">
+            <i class="fas fa-bars" id="menu-toggle" style="cursor:pointer; font-size: 20px; margin-right: 15px;"></i>
+            <a href="index.html" class="logo">
+                <img src="dark.png" alt="Meteor Logo" style="height: 32px;">
+            </a>
+        </div>
+
+        <div class="search-bar">
+            <input type="text" id="search-input" placeholder="Search Meteor...">
+            <button id="search-btn"><i class="fas fa-search"></i></button>
+        </div>
+
+        <div class="nav-right">
+            <div class="nav-actions" style="display: flex; align-items: center; gap: 15px;">
+                <button id="analytics-btn" class="icon-btn" onclick="location.href='index.html?open=analytics'" style="background:none; border:none; color:var(--accent); cursor:pointer;">
+                    <i class="fas fa-chart-line"></i> Analytics
+                </button>
+                <button id="upload-video-btn" class="icon-btn" onclick="location.href='index.html?open=upload'" style="background:var(--accent); color:black; border:none; padding:8px 15px; border-radius:8px; cursor:pointer; font-weight:bold;">
+                    Upload <i class="fas fa-upload"></i>
+                </button>
+                <div class="user-menu">
+                    <div id="nav-user-letter" class="letter-avatar-round" onclick="toggleDropdown()" style="cursor:pointer; background:var(--accent); color:black; width:35px; height:35px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold;">?</div>
+                    <div id="user-dropdown" class="dropdown-content" style="display:none; position:absolute; right:20px; background:var(--card-bg); border:1px solid var(--border); padding:10px; border-radius:8px; z-index:1000;">
+                        <a href="index.html" style="color:white; text-decoration:none; display:block; padding:5px 0;">Home</a>
+                        <hr>
+                        <a href="#" onclick="logoutUser()" style="color:var(--error); text-decoration:none; display:block; padding:5px 0;">Sign Out</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <aside id="sidebar" class="sidebar">
+        <div class="sidebar-links" style="margin-top: 80px; padding: 20px;">
+            <a href="index.html" class="nav-item"><i class="fas fa-home"></i> <span>Home</span></a>
+            <a href="index.html?tab=flash" class="nav-item"><i class="fas fa-bolt" style="color:#FFD700;"></i> <span>Flash</span></a>
+            <a href="index.html?tab=history" class="nav-item"><i class="fas fa-history"></i> <span>History</span></a>
+        </div>
+    </aside>
+
+    <main id="content">
+        <div class="channel-header">
+            <img src="https://via.placeholder.com/150" id="channel-big-pfp" alt="Profile">
+            <div class="channel-info-text">
+                <h1 id="channel-display-name">Loading Universe...</h1>
+                <p id="channel-sub-count">0 subscribers</p>
+                <button id="main-sub-btn" class="sub-btn">Subscribe</button>
+            </div>
+        </div>
+
+        <hr class="channel-divider">
+
+        <div class="channel-tabs">
+            <button class="tab-btn active" id="tab-long" onclick="switchTab('long')">Videos</button>
+            <button class="tab-btn" id="tab-short" onclick="switchTab('short')">Flashes</button>
+        </div>
+
+        <div id="long-videos-section" class="video-grid">
+            </div>
+
+        <div id="flash-videos-section" class="video-grid" style="display:none;">
+            </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js"></script>
+    <script src="channel.js"></script>
+    <script>
+        // Simple dropdown toggle for the profile icon
+        function toggleDropdown() {
+            const dropdown = document.getElementById('user-dropdown');
+            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        }
+        // Close dropdown when clicking outside
+        window.onclick = function(event) {
+            if (!event.target.matches('.letter-avatar-round')) {
+                const dropdown = document.getElementById('user-dropdown');
+                if (dropdown) dropdown.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

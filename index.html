@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>METEOR | Share Your Universe</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="ico.png">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* CRITICAL UI FIX: Comment Drawer Hidden by Default on the Right */
+        .comment-drawer {
+            position: fixed; 
+            right: -450px; 
+            top: 0; 
+            width: 380px; 
+            height: 100vh;
+            background: var(--card); 
+            border-left: 1px solid var(--border);
+            z-index: 50000; 
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex; 
+            flex-direction: column;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+        }
+
+        .comment-drawer.active { right: 0; }
+
+        .comment-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            background: var(--card);
+        }
+
+        .comment-input-area input {
+            flex: 1;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .comment-input-area button {
+            background: var(--accent);
+            color: black;
+            border: none;
+            padding: 0 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .nav-item.active {
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--accent);
+            border-left: 3px solid var(--accent);
+        }
+
+        /* --- NEW STYLINGS --- */
+        
+        select#upload-category {
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 20px;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+
+        select#upload-category option {
+            background-color: #0f172a;
+            color: white;
+            padding: 10px;
+        }
+
+        .meteor-player-container {
+            position: relative;
+            width: 100%;
+            background: black;
+            overflow: hidden;
+        }
+
+        .custom-progress-area {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(128, 128, 128, 0.3);
+            cursor: pointer;
+            z-index: 10;
+            transition: height 0.1s;
+        }
+
+        .custom-progress-area:hover { height: 6px; }
+
+        .watched-bar {
+            height: 100%;
+            width: 0%;
+            background: #38bdf8; 
+            position: relative;
+        }
+
+        .progress-circle {
+            position: absolute;
+            right: -6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 12px;
+            height: 12px;
+            background: #1a3a5a;
+            border-radius: 50%;
+            display: none;
+        }
+
+        .custom-progress-area:hover .progress-circle { display: block; }
+
+        .sidebar.collapsed { transform: translateX(-100%); }
+        .main-content.expanded { margin-left: 0 !important; width: 100% !important; }
+
+        .analytics-container { padding: 40px; color: white; text-align: center; }
+
+        .stat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            padding: 50px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 30px;
+            min-width: 300px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .stat-number {
+            font-size: 72px;
+            font-weight: 800;
+            color: #ff4757;
+            margin: 15px 0;
+        }
+
+        .sub-btn {
+            background: #ff0000 !important;
+            color: white !important;
+            border: none;
+            font-weight: bold;
+        }
+
+        .sub-btn.subscribed {
+            background: #334155 !important;
+            color: white !important;
+        }
+
+        /* --- YOUTUBE STYLE ACCOUNT SWITCHER --- */
+        .switch-acc-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .account-row {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            gap: 12px;
+            position: relative;
+        }
+
+        .account-row:hover:not(.active-acc) { background: rgba(255,255,255,0.05); }
+        .account-row.active-acc { cursor: default; opacity: 0.5; }
+
+        .acc-avatar {
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: black; font-weight: bold; font-size: 16px;
+        }
+
+        .acc-details { flex: 1; display: flex; flex-direction: column; }
+        .acc-name { color: white; font-size: 14px; font-weight: 500; }
+        .acc-meta { color: #94a3b8; font-size: 12px; }
+
+        .check-icon { color: var(--accent); font-size: 14px; margin-left: 5px; }
+
+        .delete-shortcut {
+            color: #94a3b8;
+            padding: 8px;
+            border-radius: 50%;
+            transition: 0.2s;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .delete-shortcut:hover { color: #ff4757; background: rgba(255, 71, 87, 0.1); }
+
+        .add-acc-btn {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 12px 16px;
+            color: var(--accent);
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .add-acc-btn:hover { background: rgba(255,255,255,0.05); }
+
+        .shortcut-popups {
+            display: none;
+            flex-direction: column;
+            background: #0f172a;
+            border-top: 1px solid var(--border);
+        }
+        
+        .auth-card input {
+            width: 100%;
+            margin-bottom: 10px;
+            padding: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 8px;
+        }
+
+        /* Essential overlay styles for upload modal */
+        #upload-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 60000;
+            align-items: center;
+            justify-content: center;
+        }
+        .upload-card {
+            background: var(--card);
+            padding: 30px;
+            border-radius: 16px;
+            width: 450px;
+            border: 1px solid var(--border);
+        }
+        .upload-card input, .upload-card select, .upload-card textarea {
+            width: 100%;
+            margin-bottom: 15px;
+            padding: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+
+        /* --- SAD PAGE ADDITIONS (NO DELETIONS) --- */
+        .no-content-slide {
+            height: 100%; width: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            text-align: center; color: white;
+            background: radial-gradient(circle, #0f172a 0%, #020617 100%);
+        }
+        .no-content-slide i { font-size: 80px; color: var(--accent); margin-bottom: 20px; opacity: 0.7; }
+        .reset-btn {
+            background: var(--accent); color: black; border: none;
+            padding: 12px 25px; border-radius: 50px; font-weight: 800;
+            cursor: pointer; margin-top: 20px;
+        }
+
+        /* --- MOBILE RESPONSIVE ENGINE --- */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                width: 100% !important;
+                height: 70px !important;
+                flex-direction: row !important;
+                z-index: 5000;
+                background: #0f172a;
+                border-top: 1px solid var(--border);
+                transform: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .sidebar-links {
+                display: flex !important;
+                flex-direction: row !important;
+                justify-content: space-around !important;
+                align-items: center !important;
+                width: 100%;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .sidebar-links a {
+                flex-direction: column;
+                padding: 10px !important;
+                font-size: 10px;
+                gap: 5px;
+                border: none !important;
+            }
+            .sidebar-links a i { font-size: 20px; }
+            .sidebar-links span { display: block; } 
+            .sidebar-links hr, .sidebar-links div:has(button) { display: none !important; } 
+            
+            .main-content { margin-left: 0 !important; width: 100% !important; padding-bottom: 80px; }
+            .top-nav { height: 60px; padding: 0 15px; }
+            .search-bar { display: none; }
+            
+            .flash-actions .action-item { font-size: 28px; margin-bottom: 25px; }
+            .comment-drawer { width: 100% !important; right: -100%; }
+            .upload-card { width: 95%; padding: 20px; }
+        }
+    </style>
+</head>
+<body onclick="closeAllMenus()">
+
+    <nav class="top-nav">
+        <div class="nav-left">
+            <i class="fa-solid fa-bars" id="menu-toggle" onclick="toggleSidebar(event)" style="cursor:pointer; font-size: 20px;"></i>
+            <img src="dark.png" alt="Meteor" class="nav-logo" style="margin-left: 15px; height: 32px; cursor: pointer;" onclick="window.location.reload()">
+        </div>
+        
+        <div class="search-bar">
+            <input type="text" id="video-search" placeholder="Search universes...">
+            <button id="search-btn"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </div>
+        
+        <div class="nav-right">
+            <button class="icon-btn" id="upload-trigger-btn" title="Create" onclick="toggleUploadModal()" style="background: var(--accent); color: black; border: none; border-radius: 50%; width: 36px; height: 36px; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-right: 15px;">
+                <i class="fa-solid fa-plus"></i>
+            </button>
+            <div class="user-menu-container">
+                <div id="nav-user-letter" class="letter-avatar-round" onclick="toggleUserDropdown(event)" style="cursor: pointer;">?</div>
+                
+                <div id="user-dropdown" class="dropdown-menu" style="width: 300px; padding: 0;">
+                    <div id="main-dropdown-view">
+                        <div class="switch-acc-header">
+                            <div id="current-avatar-small" class="acc-avatar" style="background: var(--accent);">?</div>
+                            <div class="acc-details">
+                                <span class="acc-name" id="dropdown-user-name">Guest</span>
+                                <span class="acc-meta">View your channel</span>
+                            </div>
+                        </div>
+                        <div style="padding: 8px 0;">
+                            <a href="#" onclick="switchTab('analytics'); return false;"><i class="fa-solid fa-chart-line"></i> Analytics</a>
+                            <a href="#" onclick="showAccountSwitcher(event); return false;"><i class="fa-solid fa-user-gear"></i> Switch Account <i class="fa-solid fa-chevron-right" style="float: right; font-size: 10px; margin-top: 4px;"></i></a>
+                            <hr style="border-color: var(--border); margin: 8px 0;">
+                            <a href="#" onclick="logoutUser()"><i class="fa-solid fa-right-from-bracket"></i> Sign out</a>
+                        </div>
+                    </div>
+
+                    <div id="account-switcher-view" style="display: none;">
+                        <div class="switch-acc-header">
+                            <i class="fa-solid fa-arrow-left" onclick="hideAccountSwitcher(event)" style="cursor: pointer; padding-right: 10px;"></i>
+                            <span style="font-weight: 500;">Accounts</span>
+                        </div>
+                        
+                        <div id="account-list-container"></div>
+                        
+                        <div class="add-acc-btn" onclick="toggleShortcutOptions(event)">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>Add account to shortcut</span>
+                        </div>
+                        
+                        <div id="shortcut-options" class="shortcut-popups">
+                            <a href="#" onclick="openAuth('register')" style="padding: 12px 40px; font-size: 13px;"><i class="fa-solid fa-user-plus"></i> Create Channel</a>
+                            <a href="#" onclick="openAuth('login')" style="padding: 12px 40px; font-size: 13px;"><i class="fa-solid fa-key"></i> Sign In</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <aside class="sidebar">
+        <div class="sidebar-links" style="margin-top: 20px;">
+            <a href="#" onclick="switchTab('home'); return false;" class="nav-item active" id="nav-home">
+                <i class="fa-solid fa-house"></i> <span>Home</span>
+            </a>
+            
+            <div style="display: flex; align-items: center; padding: 0 10px; margin-bottom: 5px; gap: 5px;">
+                <button onclick="toggleUploadModal()" style="background: #ff4757; color: white; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px rgba(255, 71, 87, 0.3);">
+                    <i class="fa-solid fa-plus" style="font-size: 12px;"></i>
+                </button>
+                <a href="#" onclick="switchTab('flash'); return false;" class="nav-item" id="nav-flash" style="flex-grow: 1; margin: 0;">
+                    <i class="fa-solid fa-bolt" style="color: #FFD700;"></i> <span>Flash</span>
+                </a>
+            </div>
+
+            <hr style="border-color: var(--border); margin: 15px 10px;">
+            
+            <a href="#" onclick="switchTab('analytics'); return false;" class="nav-item" id="nav-analytics">
+                <i class="fa-solid fa-chart-line" style="color: #4ade80;"></i> <span>Analytics</span>
+            </a>
+
+            <a href="#" onclick="switchTab('history'); return false;" class="nav-item" id="nav-history">
+                <i class="fa-solid fa-clock-rotate-left"></i> <span>History</span>
+            </a>
+        </div>
+    </aside>
+
+    <main class="main-content" id="main-viewport">
+        <div id="video-grid" class="video-grid"></div>
+        <div id="flash-player-feed" class="flash-player-container" style="display: none; height: calc(100vh - 60px); overflow-y: scroll; scroll-snap-type: y mandatory;"></div>
+        <div id="history-grid" class="video-grid" style="display: none;"></div>
+
+        <div id="analytics-screen" class="analytics-container" style="display: none;">
+            <h1>Creator Dashboard</h1>
+            <div class="stat-card">
+                <h3 style="color: #94a3b8; margin: 0; text-transform: uppercase; letter-spacing: 1px;">Total Subscribers</h3>
+                <div id="sub-count-display" class="stat-number">0</div>
+                <p style="color: #4ade80; font-size: 14px;"><i class="fa-solid fa-circle" style="font-size: 8px; vertical-align: middle; margin-right: 5px;"></i> Live Updates</p>
+            </div>
+        </div>
+    </main>
+
+    <div id="upload-overlay">
+        <div class="upload-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+                <h2 style="margin:0;">Upload Universe</h2>
+                <i class="fa-solid fa-xmark" onclick="toggleUploadModal()" style="cursor:pointer; font-size: 20px;"></i>
+            </div>
+            <input type="text" id="upload-title" placeholder="Title">
+            <textarea id="upload-desc" placeholder="Description" rows="3"></textarea>
+            <select id="upload-category">
+                <option value="video">Standard Video</option>
+                <option value="flash">Flash (Vertical)</option>
+            </select>
+            <input type="text" id="upload-video-url" placeholder="Video URL (Supabase/Direct)">
+            <input type="text" id="upload-thumb-url" placeholder="Thumbnail URL">
+            <button id="execute-upload" class="main-btn" style="width:100%; padding: 12px; background:var(--accent); color:black; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Publish</button>
+        </div>
+    </div>
+
+    <div id="comment-drawer" class="comment-drawer">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:15px; border-bottom:1px solid var(--border);">
+            <h3 style="color:white; margin:0; font-size:16px;">Comments</h3>
+            <i class="fa-solid fa-xmark" onclick="document.getElementById('comment-drawer').classList.remove('active')" style="cursor:pointer; color:#94a3b8;"></i>
+        </div>
+        <div id="comment-list" style="padding:20px; flex:1; overflow-y:auto; background:#0f172a;"></div>
+        <div class="comment-input-area">
+            <input type="text" id="new-comment-text" placeholder="Add a comment...">
+            <button onclick="postComment()">Post</button>
+        </div>
+    </div>
+
+    <div id="auth-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 99999; align-items: center; justify-content: center;">
+        <div class="auth-card" style="width: 350px; position: relative; background: var(--card); padding: 30px; border-radius: 12px; border: 1px solid var(--border);">
+            <i class="fa-solid fa-xmark" onclick="document.getElementById('auth-overlay').style.display='none'" style="position: absolute; right: 20px; top: 20px; cursor: pointer; color: #94a3b8;"></i>
+            <h2 id="auth-title-label" style="margin-bottom: 20px;">Meteor Login</h2>
+            
+            <div id="login-section">
+                <input type="text" id="login-name" placeholder="Channel Name">
+                <input type="password" id="login-password" placeholder="Password">
+                <button type="button" id="execute-login" class="main-btn" style="width: 100%; padding: 12px; margin-top: 10px; background:var(--accent); border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Sign In</button>
+            </div>
+            
+            <div id="register-section" style="display: none;">
+                <input type="text" id="reg-name" placeholder="Channel Name">
+                <input type="password" id="reg-password" placeholder="Password">
+                <div style="margin: 10px 0;">
+                    <label style="color: #94a3b8; font-size: 12px; display: block; margin-bottom: 5px;">Theme Color:</label>
+                    <input type="color" id="reg-color-picker" value="#38bdf8" style="width: 100%; height: 40px; border: none; background: none; cursor: pointer;">
+                </div>
+                <button type="button" id="execute-register" class="main-btn" style="width: 100%; padding: 12px; background:var(--accent); border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Register</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+
+    <script>
+        // --- SWITCHER LOGIC ---
+        function showAccountSwitcher(e) {
+            if(e) e.stopPropagation(); 
+            document.getElementById('main-dropdown-view').style.display = 'none';
+            document.getElementById('account-switcher-view').style.display = 'block';
+            document.getElementById('shortcut-options').style.display = 'none';
+            renderAccountList();
+        }
+
+        function hideAccountSwitcher(e) {
+            if(e) e.stopPropagation();
+            document.getElementById('main-dropdown-view').style.display = 'block';
+            document.getElementById('account-switcher-view').style.display = 'none';
+        }
+
+        function toggleShortcutOptions(e) {
+            if(e) e.stopPropagation();
+            const opts = document.getElementById('shortcut-options');
+            opts.style.display = opts.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function openAuth(mode) {
+            document.getElementById('auth-overlay').style.display = 'flex';
+            document.getElementById('login-section').style.display = mode === 'login' ? 'block' : 'none';
+            document.getElementById('register-section').style.display = mode === 'register' ? 'block' : 'none';
+            document.getElementById('auth-title-label').innerText = mode === 'login' ? 'Sign In' : 'Create Channel';
+        }
+
+        function renderAccountList() {
+            const container = document.getElementById('account-list-container');
+            const accounts = JSON.parse(localStorage.getItem('meteor_accounts') || "[]");
+            const currentId = localStorage.getItem('meteor_forced_id');
+            container.innerHTML = "";
+
+            accounts.forEach(acc => {
+                const isCurrent = String(acc.id) === String(currentId);
+                const row = document.createElement('div');
+                row.className = "account-row" + (isCurrent ? " active-acc" : "");
+                
+                if(!isCurrent) {
+                    row.onclick = (e) => {
+                        e.stopPropagation();
+                        fastSwitch(acc.id);
+                    };
+                }
+                
+                row.innerHTML = `
+                    <div class="acc-avatar" style="background: ${acc.color}">${acc.name[0]}</div>
+                    <div class="acc-details">
+                        <span class="acc-name">${acc.name} ${isCurrent ? '<i class="fa-solid fa-circle-check check-icon"></i>' : ''}</span>
+                        <span class="acc-meta">${isCurrent ? 'Current account' : 'Signed in'}</span>
+                    </div>
+                    ${!isCurrent ? `<i class="fa-solid fa-trash-can delete-shortcut" onclick="removeAccountShortcut(event, '${acc.id}')"></i>` : ''}
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function fastSwitch(id) {
+            localStorage.setItem('meteor_forced_id', id);
+            localStorage.setItem('meteor_logged_in', 'true');
+            location.reload();
+        }
+
+        function removeAccountShortcut(e, id) {
+            e.stopPropagation();
+            let accounts = JSON.parse(localStorage.getItem('meteor_accounts') || "[]");
+            accounts = accounts.filter(a => String(a.id) !== String(id));
+            localStorage.setItem('meteor_accounts', JSON.stringify(accounts));
+            renderAccountList();
+        }
+
+        function toggleUserDropdown(e) { 
+            e.stopPropagation(); 
+            const d = document.getElementById('user-dropdown'); 
+            const isOpen = d.style.display === 'block';
+            d.style.display = isOpen ? 'none' : 'block'; 
+            if(!isOpen) hideAccountSwitcher();
+        }
+
+        function closeAllMenus() {
+            const d = document.getElementById('user-dropdown');
+            if(d) d.style.display = 'none';
+        }
+
+        function toggleSidebar(e) {
+            e.stopPropagation();
+            document.querySelector('.sidebar').classList.toggle('collapsed');
+            document.querySelector('.main-content').classList.toggle('expanded');
+        }
+
+        function toggleUploadModal() {
+            const up = document.getElementById('upload-overlay');
+            up.style.display = (up.style.display === 'flex') ? 'none' : 'flex';
+        }
+    </script>
+</body>
+</html>
